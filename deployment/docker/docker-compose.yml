@@ -1,0 +1,333 @@
+version: '3.8'
+
+services:
+  # Service Discovery - Eureka Server
+  eureka-server:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.eureka
+    container_name: award-eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_USERNAME=admin
+      - EUREKA_PASSWORD=admin123
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Database - MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: award-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=Postgves@123
+      - MYSQL_DATABASE=award_platform
+      - MYSQL_USER=award_user
+      - MYSQL_PASSWORD=Award@123
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pPostgves@123"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    command: --default-authentication-plugin=mysql_native_password
+
+  # Cache - Redis
+  redis:
+    image: redis:7-alpine
+    container_name: award-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: redis-server --appendonly yes --requirepass AwardRedis@123
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.gateway
+    container_name: award-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=AwardRedis@123
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.auth
+    container_name: award-auth-service
+    ports:
+      - "8081:8081"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=award_platform
+      - DB_USERNAME=award_user
+      - DB_PASSWORD=Award@123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=AwardRedis@123
+      - JWT_SECRET=mySecretKeyForJWTTokenGenerationAndValidationThatShouldBeLongEnough
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/api/auth/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # User Service
+  user-service:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.user
+    container_name: award-user-service
+    ports:
+      - "8082:8082"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=award_platform
+      - DB_USERNAME=award_user
+      - DB_PASSWORD=Award@123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=AwardRedis@123
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8082/api/users/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Award Service
+  award-service:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.award
+    container_name: award-award-service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_URL=http://eureka-server:8761/eureka
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_NAME=award_platform
+      - DB_USERNAME=award_user
+      - DB_PASSWORD=Award@123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=AwardRedis@123
+      - MAIL_HOST=smtp.gmail.com
+      - MAIL_PORT=587
+      - MAIL_USERNAME=noreply@awardplatform.com
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - award-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8083/api/awards/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Node.js Consul Example
+  node-consul:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.node
+    container_name: award-node-consul
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=docker
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - SERVICE_NAME=node-service
+      - SERVICE_PORT=3000
+    depends_on:
+      - consul
+    networks:
+      - consul-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Python Consul Example
+  python-consul:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.python
+    container_name: award-python-consul
+    ports:
+      - "5000:5000"
+    environment:
+      - ENVIRONMENT=docker
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - SERVICE_NAME=python-service
+      - SERVICE_PORT=5000
+    depends_on:
+      - consul
+    networks:
+      - consul-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Consul Server (for Node.js/Python examples)
+  consul:
+    image: consul:1.15
+    container_name: award-consul
+    ports:
+      - "8500:8500"
+      - "8600:8600/tcp"
+      - "8600:8600/udp"
+    command: consul agent -server -bootstrap-expect=1 -ui -bind=0.0.0.0 -client=0.0.0.0 -data-dir=/consul/data
+    volumes:
+      - consul_data:/consul/data
+    networks:
+      - consul-network
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Monitoring - Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: award-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Monitoring - Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: award-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  award-network:
+    driver: bridge
+    name: award-network
+  consul-network:
+    driver: bridge
+    name: consul-network
+  monitoring-network:
+    driver: bridge
+    name: monitoring-network
+
+volumes:
+  mysql_data:
+    name: award_mysql_data
+  redis_data:
+    name: award_redis_data
+  consul_data:
+    name: award_consul_data
+  prometheus_data:
+    name: award_prometheus_data
+  grafana_data:
+    name: award_grafana_data

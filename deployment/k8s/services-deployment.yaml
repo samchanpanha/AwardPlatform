@@ -1,0 +1,238 @@
+# Auth Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service-deployment
+  namespace: award-platform
+  labels:
+    app: auth-service
+    component: microservice
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+        component: microservice
+    spec:
+      containers:
+      - name: auth-service
+        image: award-platform/auth-service:latest
+        ports:
+        - containerPort: 8081
+          name: auth
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "kubernetes"
+        - name: EUREKA_INSTANCE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        envFrom:
+        - configMapRef:
+            name: award-platform-config
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/auth/health
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service-service
+  namespace: award-platform
+  labels:
+    app: auth-service
+    component: microservice
+spec:
+  selector:
+    app: auth-service
+  ports:
+  - name: auth
+    port: 8081
+    targetPort: 8081
+  type: ClusterIP
+
+---
+# User Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service-deployment
+  namespace: award-platform
+  labels:
+    app: user-service
+    component: microservice
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+        component: microservice
+    spec:
+      containers:
+      - name: user-service
+        image: award-platform/user-service:latest
+        ports:
+        - containerPort: 8082
+          name: user
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "kubernetes"
+        - name: EUREKA_INSTANCE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        envFrom:
+        - configMapRef:
+            name: award-platform-config
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/users/health
+            port: 8082
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8082
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service-service
+  namespace: award-platform
+  labels:
+    app: user-service
+    component: microservice
+spec:
+  selector:
+    app: user-service
+  ports:
+  - name: user
+    port: 8082
+    targetPort: 8082
+  type: ClusterIP
+
+---
+# Award Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: award-service-deployment
+  namespace: award-platform
+  labels:
+    app: award-service
+    component: microservice
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: award-service
+  template:
+    metadata:
+      labels:
+        app: award-service
+        component: microservice
+    spec:
+      containers:
+      - name: award-service
+        image: award-platform/award-service:latest
+        ports:
+        - containerPort: 8083
+          name: award
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "kubernetes"
+        - name: EUREKA_INSTANCE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        envFrom:
+        - configMapRef:
+            name: award-platform-config
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /api/awards/health
+            port: 8083
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8083
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: award-service-service
+  namespace: award-platform
+  labels:
+    app: award-service
+    component: microservice
+spec:
+  selector:
+    app: award-service
+  ports:
+  - name: award
+    port: 8083
+    targetPort: 8083
+  type: ClusterIP

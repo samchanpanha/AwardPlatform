@@ -1,0 +1,63 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+  security:
+    user:
+      name: ${EUREKA_USERNAME:admin}
+      password: ${EUREKA_PASSWORD:admin123}
+      roles: ADMIN
+
+eureka:
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOST:localhost}
+    prefer-ip-address: true
+
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://${EUREKA_USERNAME:admin}:${EUREKA_PASSWORD:admin123}@${EUREKA_INSTANCE_HOST:localhost}:${server.port}/eureka
+
+  server:
+    enable-self-preservation: true
+    eviction-interval-timer-in-ms: 60000
+    renewal-percent-threshold: 0.85
+    renewal-threshold-update-interval-ms: 15000
+
+    response-cache-update-interval-ms: 3000
+    response-cache-size: 1000
+
+  dashboard:
+    path: /eureka-web
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,eureka
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+    eureka:
+      enabled: true
+
+logging:
+  level:
+    com.netflix.eureka: DEBUG
+    com.netflix.discovery: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/eureka-server.log
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Service Discovery Server
+    version: 1.0.0

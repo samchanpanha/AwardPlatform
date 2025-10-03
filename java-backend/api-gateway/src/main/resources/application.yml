@@ -1,0 +1,107 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      routes:
+        # Auth Service Routes
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - RewritePath=/api/auth/(?<path>.*), /api/auth/${path}
+            - RateLimit=10, 1m
+
+        # User Service Routes
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - RewritePath=/api/users/(?<path>.*), /api/users/${path}
+            - RateLimit=20, 1m
+            - AuthorizationFilter
+
+        # Award Service Routes
+        - id: award-service
+          uri: lb://award-service
+          predicates:
+            - Path=/api/awards/**
+          filters:
+            - RewritePath=/api/awards/(?<path>.*), /api/awards/${path}
+            - RateLimit=15, 1m
+            - AuthorizationFilter
+
+        # Health Check Routes
+        - id: health-check
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/*/health
+          filters:
+            - RewritePath=/api/(?<service>.*)/health, /api/auth/health
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: true
+
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: 3
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOST:localhost}
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/api-gateway.log
+
+gateway:
+  rate-limiting:
+    enabled: true
+    default-rate: 100
+    default-burst: 200
+  jwt:
+    secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationAndValidationThatShouldBeLongEnough}

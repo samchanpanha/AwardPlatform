@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eureka-server-deployment
+  namespace: award-platform
+  labels:
+    app: eureka-server
+    component: service-discovery
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eureka-server
+  template:
+    metadata:
+      labels:
+        app: eureka-server
+        component: service-discovery
+    spec:
+      containers:
+      - name: eureka-server
+        image: award-platform/eureka-server:latest
+        ports:
+        - containerPort: 8761
+          name: eureka
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "kubernetes"
+        - name: EUREKA_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: eureka-secrets
+              key: username
+        - name: EUREKA_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: eureka-secrets
+              key: password
+        - name: EUREKA_INSTANCE_HOST
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        envFrom:
+        - configMapRef:
+            name: award-platform-config
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8761
+            scheme: HTTP
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8761
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eureka-server-service
+  namespace: award-platform
+  labels:
+    app: eureka-server
+    component: service-discovery
+spec:
+  selector:
+    app: eureka-server
+  ports:
+  - name: eureka
+    port: 8761
+    targetPort: 8761
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: eureka-secrets
+  namespace: award-platform
+  labels:
+    app: eureka-server
+type: Opaque
+data:
+  # Base64 encoded values - update these in production
+  username: YWRtaW4=  # admin
+  password: QWRtaW4xMjM=  # Admin123

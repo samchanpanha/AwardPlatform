@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: award-platform-config
+  namespace: award-platform
+  labels:
+    app: award-platform
+data:
+  # Database Configuration
+  DB_HOST: "mysql-service"
+  DB_PORT: "3306"
+  DB_NAME: "award_platform"
+
+  # Redis Configuration
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+
+  # Eureka Configuration
+  EUREKA_URL: "http://eureka-server:8761/eureka"
+  EUREKA_INSTANCE_HOST: "localhost"
+
+  # JWT Configuration
+  JWT_SECRET: "bXlTZWNyZXRLZXlGb3JKV1RUb2tlbkdlbmVyYXRpb25BbmRWYWxpZGF0aW9uVGhhdFNob3VsZEJlTG9uZ0Vub3VnaA=="
+  JWT_EXPIRATION: "86400"
+
+  # Consul Configuration (for Node.js/Python examples)
+  CONSUL_HOST: "consul-service"
+  CONSUL_PORT: "8500"
+
+  # Email Configuration
+  MAIL_HOST: "smtp.gmail.com"
+  MAIL_PORT: "587"
+  MAIL_USERNAME: "noreply@awardplatform.com"
+
+  # Logging Configuration
+  LOG_LEVEL: "INFO"
+  SHOW_SQL: "false"
+
+  # Service Discovery
+  SERVICE_DISCOVERY_TYPE: "eureka"
